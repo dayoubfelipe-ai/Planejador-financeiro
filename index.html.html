@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Planejador Financeiro — Demo</title>
+<style>
+:root{--bg:#f6f7f4;--card:#fff;--tx:#1d2a24;--mut:#66736c;--bd:#dfe5df;--ac:#1f7a5a;--ac2:#e9f4ee;--bad:#c0392b;--warn:#c98a0b;--ok:#1f7a5a;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#121a16;--card:#1b2620;--tx:#e8efe9;--mut:#9aa8a0;--bd:#2c3a33;--ac:#4cc79a;--ac2:#1f3329;--bad:#ef7b6d;--warn:#e2b04a;--ok:#4cc79a;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#121a16;--card:#1b2620;--tx:#e8efe9;--mut:#9aa8a0;--bd:#2c3a33;--ac:#4cc79a;--ac2:#1f3329;--bad:#ef7b6d;--warn:#e2b04a;--ok:#4cc79a;color-scheme:dark}
+*{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.w{max-width:960px;margin:0 auto;padding:16px}
+header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-bottom:12px}
+h1{font-size:20px;margin:0}h1 small{display:block;font-size:12px;font-weight:400;color:var(--mut)}
+h2{font-size:16px;margin:0 0 10px}
+.seg{display:inline-flex;border:1px solid var(--bd);border-radius:10px;overflow:hidden;background:var(--card)}
+.seg button{border:0;background:none;color:var(--tx);padding:8px 14px;font:inherit;cursor:pointer}
+.seg button.on{background:var(--ac);color:#fff}
+nav{display:flex;gap:6px;overflow-x:auto;margin-bottom:14px}
+nav button{border:1px solid var(--bd);background:var(--card);color:var(--tx);padding:8px 14px;border-radius:20px;font:inherit;cursor:pointer;white-space:nowrap}
+nav button.on{background:var(--ac2);border-color:var(--ac);color:var(--ac);font-weight:600}
+.g{display:grid;gap:12px}.g4{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}.g2{grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}
+.c{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:14px;margin-bottom:12px}
+.k{font-size:12px;color:var(--mut)}.v{font-size:21px;font-weight:700}
+.f{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin-bottom:10px}
+input,select{width:100%;padding:9px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--tx);font:inherit}
+.b{background:var(--ac);color:#fff;border:0;padding:9px 14px;border-radius:8px;font:inherit;cursor:pointer}
+.x{background:none;border:0;color:var(--bad);cursor:pointer;font-size:16px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--bd)}
+.row:last-child{border:0}.row small{color:var(--mut)}
+.bar{height:9px;background:var(--bd);border-radius:6px;overflow:hidden}.bar i{display:block;height:100%;background:var(--ac)}
+.tag{font-size:11px;padding:2px 8px;border-radius:10px;background:var(--ac2);color:var(--ac)}
+.msg{padding:10px 12px;border-radius:8px;background:var(--ac2);border-left:4px solid var(--ac);margin-top:10px}
+.msg.w1{border-color:var(--warn)}.msg.w2{border-color:var(--bad)}
+.pos{color:var(--ok)}.neg{color:var(--bad)}
+.tips div{padding:10px 0;border-bottom:1px solid var(--bd)}.tips div:last-child{border:0}
+footer{color:var(--mut);font-size:12px;text-align:center;margin:20px 0}
+.hide{display:none}
+</style>
+</head>
+<body>
+<div class="w">
+<header>
+ <h1>💰 Planejador Financeiro<small>Demo — orçamento, metas e educação financeira</small></h1>
+ <div class="seg"><button id="bpf" class="on">Pessoa Física</button><button id="bpj">Pessoa Jurídica</button></div>
+</header>
+<nav id="nav"></nav>
+<main id="main"></main>
+<footer>Protótipo educacional. Os dados ficam apenas no seu navegador. Não substitui orientação financeira profissional.</footer>
+</div>
+<script>
+const $=s=>document.querySelector(s);
+const brl=n=>n.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const CATS={pf:['Moradia','Alimentação','Transporte','Saúde','Educação','Dívidas','Lazer','Outros'],
+ pj:['Folha de pagamento','Impostos','Fornecedores','Aluguel e fixas','Marketing','Outros']};
+const DEMO={
+ pf:{items:[{t:'r',c:'Receita',d:'Salário',v:4500},{t:'r',c:'Receita',d:'Renda extra',v:600},{t:'d',c:'Moradia',d:'Aluguel',v:1400},{t:'d',c:'Alimentação',d:'Mercado',v:900},{t:'d',c:'Transporte',d:'Ônibus e combustível',v:350},{t:'d',c:'Saúde',d:'Plano de saúde',v:300},{t:'d',c:'Lazer',d:'Streaming e saídas',v:450},{t:'d',c:'Outros',d:'Compras diversas',v:300}],
+  goals:[{n:'Reserva de emergência',t:9000,s:1500,m:18},{n:'Viagem de férias',t:3000,s:400,m:10},{n:'Entrada do apartamento',t:40000,s:2000,m:84}]},
+ pj:{items:[{t:'r',c:'Receita',d:'Faturamento mensal',v:30000},{t:'d',c:'Folha de pagamento',d:'Equipe',v:11000},{t:'d',c:'Impostos',d:'Simples Nacional',v:2800},{t:'d',c:'Fornecedores',d:'Insumos',v:7500},{t:'d',c:'Aluguel e fixas',d:'Sala + contas',v:3200},{t:'d',c:'Marketing',d:'Anúncios',v:1500}],
+  goals:[{n:'Capital de giro (3 meses)',t:60000,s:12000,m:12},{n:'Novo equipamento',t:25000,s:3000,m:24},{n:'Abrir segunda unidade',t:150000,s:10000,m:72}]}};
+let S={mode:'pf',tab:'orc',pf:null,pj:null};
+try{const x=JSON.parse(localStorage.getItem('pf-demo')||'null');if(x&&x.pf&&x.pj)S=x}catch(e){}
+if(!S.pf)S.pf=JSON.parse(JSON.stringify(DEMO.pf));
+if(!S.pj)S.pj=JSON.parse(JSON.stringify(DEMO.pj));
+const save=()=>{try{localStorage.setItem('pf-demo',JSON.stringify(S))}catch(e){}};
+const D=()=>{const x=S[S.mode];if(!x.debts)x.debts=JSON.parse(JSON.stringify(DDEBT[S.mode]));return x};
+const TABS=[['orc','Orçamento'],['metas','Metas'],['div','Dívidas'],['edu','Educação financeira']];
+const DDEBT={pf:[{n:'Cartão de crédito (rotativo)',s:3200,i:12,p:400},{n:'Empréstimo pessoal',s:6000,i:4,p:450},{n:'Financiamento da moto',s:8000,i:1.8,p:520}],pj:[{n:'Capital de giro',s:20000,i:2.5,p:1500},{n:'Financiamento de máquinas',s:15000,i:1.5,p:900}]};
+const PAL=['#1f7a5a','#c98a0b','#3b7dd8','#c0392b','#8e5bd0','#16a3a3','#d6559b','#7a8a82'];
+function totals(){const it=D().items;const r=it.filter(i=>i.t==='r').reduce((a,i)=>a+i.v,0);const d=it.filter(i=>i.t==='d').reduce((a,i)=>a+i.v,0);return{r,d,s:r-d}}
+function render(){
+ $('#bpf').className=S.mode==='pf'?'on':'';$('#bpj').className=S.mode==='pj'?'on':'';
+ $('#nav').innerHTML=TABS.map(([k,l])=>`<button class="${S.tab===k?'on':''}" data-t="${k}">${l}</button>`).join('');
+ $('#main').innerHTML=S.tab==='orc'?vOrc():S.tab==='metas'?vMetas():S.tab==='div'?vDiv():vEdu();
+ save();
+}
+function vOrc(){
+ const T=totals(),pj=S.mode==='pj',it=D().items,pct=T.r?Math.round(T.d/T.r*100):0;
+ const by={};it.filter(i=>i.t==='d').forEach(i=>by[i.c]=(by[i.c]||0)+i.v);
+ const cats=Object.entries(by).sort((a,b)=>b[1]-a[1]);
+ let diag='';
+ if(T.r<=0)diag='<div class="msg w1">Cadastre suas receitas para ver o diagnóstico.</div>';
+ else if(!pj){
+  const ess=['Moradia','Alimentação','Transporte','Saúde','Educação','Dívidas'].reduce((a,c)=>a+(by[c]||0),0);
+  const des=(by.Lazer||0)+(by.Outros||0),po=Math.max(T.s,0);
+  const p=x=>Math.round(x/T.r*100);
+  diag=`<h2 style="margin-top:14px">Regra 50/30/20</h2>
+  ${[['Essenciais',p(ess),50,'ideal até 50%'],['Desejos',p(des),30,'ideal até 30%'],['Poupança/sobra',p(po),20,'ideal a partir de 20%']].map(([n,a,m,h])=>`<div class="row"><span>${n}<br><small>${h}</small></span><b>${a}%</b></div><div class="bar"><i style="width:${Math.min(a,100)}%"></i></div>`).join('')}
+  <div class="msg ${T.s<0?'w2':p(po)<20?'w1':''}">${T.s<0?'Você gasta mais do que ganha. Revise primeiro os gastos que podem ser cortados.':p(po)<20?'Sua sobra está abaixo de 20%. Tente reduzir desejos ou renegociar contas fixas.':'Ótimo! Você está poupando pelo menos 20% da renda.'}</div>`;
+ }else{
+  const m=Math.round(T.s/T.r*100);
+  diag=`<div class="msg ${m<0?'w2':m<10?'w1':''}">Margem líquida estimada: <b>${m}%</b>. ${m<0?'A empresa opera no prejuízo: reveja custos e preços.':m<10?'Margem apertada. Avalie custos com fornecedores e precificação.':'Margem saudável. Considere formar capital de giro e reinvestir.'}</div>`;
+ }
+ return `<div class="g g4" style="margin-bottom:12px">
+ <div class="c"><div class="k">${pj?'Faturamento':'Receitas'}</div><div class="v pos">${brl(T.r)}</div></div>
+ <div class="c"><div class="k">Despesas</div><div class="v neg">${brl(T.d)}</div></div>
+ <div class="c"><div class="k">${pj?'Resultado':'Saldo mensal'}</div><div class="v ${T.s<0?'neg':'pos'}">${brl(T.s)}</div></div>
+ <div class="c"><div class="k">Comprometido</div><div class="v">${pct}%</div></div></div>
+ ${bars(T)}<div class="g g2"><div class="c"><h2>Lançamentos do mês</h2>
+ <div class="f"><select id="nt"><option value="d">Despesa</option><option value="r">${pj?'Receita':'Receita'}</option></select>
+ <input id="nd" placeholder="Descrição"><select id="nc">${CATS[S.mode].map(c=>`<option>${c}</option>`).join('')}</select>
+ <input id="nv" type="number" min="0" step="0.01" placeholder="Valor (R$)"></div>
+ <button class="b" id="add">Adicionar</button>
+ <div style="margin-top:10px">${it.map((i,n)=>`<div class="row"><span>${esc(i.d)}<br><small>${i.t==='r'?'Receita':esc(i.c)}</small></span><span class="${i.t==='r'?'pos':''}">${i.t==='r'?'+':'−'} ${brl(i.v)} <button class="x" data-del="${n}" aria-label="Remover">✕</button></span></div>`).join('')||'<small>Nenhum lançamento.</small>'}</div></div>
+ <div class="c"><h2>Para onde vai o dinheiro</h2>${donut(cats)}
+ ${cats.map(([c,v])=>`<div class="row"><span>${esc(c)}</span><span>${brl(v)} <small>(${T.d?Math.round(v/T.d*100):0}%)</small></span></div><div class="bar"><i style="width:${T.d?v/T.d*100:0}%"></i></div>`).join('')||'<small>Sem despesas.</small>'}
+ ${diag}</div></div>`;
+}
+const hz=m=>m<=12?['Curto prazo','até 12 meses']:m<=60?['Médio prazo','1 a 5 anos']:['Longo prazo','mais de 5 anos'];
+function vMetas(){
+ const T=totals(),gs=D().goals;
+ const need=gs.reduce((a,g)=>a+Math.max(g.t-g.s,0)/g.m,0);
+ const ok=T.s>=need;
+ return `<div class="g g4" style="margin-bottom:12px">
+ <div class="c"><div class="k">Sobra mensal disponível</div><div class="v ${T.s<0?'neg':'pos'}">${brl(T.s)}</div></div>
+ <div class="c"><div class="k">Necessário por mês p/ todas as metas</div><div class="v">${brl(need)}</div></div></div>
+ <div class="msg ${ok?'':'w1'}" style="margin-bottom:12px">${ok?'Sua sobra mensal cobre o aporte necessário para todas as metas. 🎯':`Faltam ${brl(need-Math.max(T.s,0))} por mês. Alongue prazos, reduza valores ou corte despesas.`}</div>
+ <div class="c"><h2>Nova meta</h2><div class="f">
+ <input id="gn" placeholder="Objetivo"><input id="gt" type="number" min="1" placeholder="Valor alvo (R$)">
+ <input id="gs" type="number" min="0" placeholder="Já guardado (R$)"><input id="gm" type="number" min="1" placeholder="Prazo (meses)"></div>
+ <button class="b" id="addg">Adicionar meta</button></div>
+ ${['Curto prazo','Médio prazo','Longo prazo'].map(h=>{const l=gs.map((g,i)=>({g,i})).filter(o=>hz(o.g.m)[0]===h);if(!l.length)return'';
+ return `<div class="c"><h2>${h} <span class="tag">${hz(h==='Curto prazo'?6:h==='Médio prazo'?24:84)[1]}</span></h2>${l.map(({g,i})=>{const p=Math.min(100,Math.round(g.s/g.t*100));const mo=Math.max(g.t-g.s,0)/g.m;
+ return `<div style="padding:8px 0;border-bottom:1px solid var(--bd)"><div class="row" style="border:0;padding:0"><b>${esc(g.n)}</b><button class="x" data-dg="${i}" aria-label="Remover">✕</button></div>
+ <small>${brl(g.s)} de ${brl(g.t)} · ${g.m} meses · guardar <b>${brl(mo)}/mês</b></small><div class="bar" style="margin:6px 0"><i style="width:${p}%"></i></div>
+ <small>${p}% concluído</small> <input type="number" min="0" placeholder="+ guardar agora" data-dep="${i}" style="width:150px;margin-left:8px;padding:4px"></div>`}).join('')}</div>`}).join('')}`;
+}
+function bars(T){const mx=Math.max(T.r,T.d,1);const r=(n,v,c)=>`<div class="row" style="border:0;padding:4px 0"><span>${n}</span><b>${brl(v)}</b></div><div class="bar"><i style="width:${v/mx*100}%;background:${c}"></i></div>`;return `<div class="c"><h2>Receitas × despesas</h2>${r('Receitas',T.r,'var(--ok)')}${r('Despesas',T.d,'var(--bad)')}</div>`}
+function donut(c){const tot=c.reduce((a,x)=>a+x[1],0);if(!tot)return'';let off=0;const C=251.33;
+ const seg=c.map(([n,v],i)=>{const l=v/tot*C;const s=`<circle r="40" cx="60" cy="60" fill="none" stroke="${PAL[i%8]}" stroke-width="22" stroke-dasharray="${l} ${C-l}" stroke-dashoffset="${-off}" transform="rotate(-90 60 60)"/>`;off+=l;return s}).join('');
+ return `<div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:8px 0"><svg viewBox="0 0 120 120" width="130" height="130" role="img" aria-label="Despesas por categoria">${seg}<text x="60" y="63" text-anchor="middle" font-size="8" fill="currentColor">${brl(tot)}</text></svg><div>${c.map(([n],i)=>`<div><small><span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${PAL[i%8]};margin-right:6px"></span>${esc(n)}</small></div>`).join('')}</div></div>`}
+function sim(ds,extra){const b=ds.map(d=>({s:d.s,i:d.i/100,p:d.p,r:d.i})).filter(d=>d.s>0);const pool=b.reduce((a,d)=>a+d.p,0)+extra;let m=0,jur=0;const ser=[b.reduce((a,d)=>a+d.s,0)];
+ while(b.some(d=>d.s>0.005)&&m<600){m++;let rest=pool;b.forEach(d=>{if(d.s>0){const j=d.s*d.i;jur+=j;d.s+=j;const x=Math.min(d.p,d.s);d.s-=x;rest-=x}});
+ [...b].sort((a,c)=>c.r-a.r).forEach(d=>{if(d.s>0&&rest>0){const x=Math.min(rest,d.s);d.s-=x;rest-=x}});
+ ser.push(b.reduce((a,d)=>a+d.s,0))}
+ return{m,jur,ser,ok:m<600}}
+function line(a,b){a=a.slice(0,121);b=b.slice(0,121);const n=Math.max(a.length,b.length,2),W=300,H=110,mx=Math.max(...a,...b,1);
+ const pts=s=>Array.from({length:n},(_,i)=>`${(i/(n-1)*W).toFixed(1)},${(H-(s[i]||0)/mx*H).toFixed(1)}`).join(' ');
+ return `<svg viewBox="0 0 ${W} ${H+4}" width="100%" role="img" aria-label="Evolução do saldo devedor" style="max-height:170px"><polyline points="${pts(a)}" fill="none" stroke="var(--bad)" stroke-width="2"/><polyline points="${pts(b)}" fill="none" stroke="var(--ac)" stroke-width="2"/></svg>`}
+function vDiv(){const T=totals(),ds=D().debts,tot=ds.reduce((a,d)=>a+d.s,0),par=ds.reduce((a,d)=>a+d.p,0);
+ const pc=T.r?Math.round(par/T.r*100):0,ex=S.ex||0,A=sim(ds,0),B=sim(ds,ex);
+ const srt=ds.map((d,i)=>({d,i})).sort((a,b)=>b.d.i-a.d.i);
+ const fm=r=>r.ok?`${r.m} meses`:'não quita (a parcela não cobre os juros)';
+ return `<div class="g g4" style="margin-bottom:12px">
+ <div class="c"><div class="k">Total em dívidas</div><div class="v neg">${brl(tot)}</div></div>
+ <div class="c"><div class="k">Parcelas por mês</div><div class="v">${brl(par)}</div></div>
+ <div class="c"><div class="k">% da receita em parcelas</div><div class="v ${pc>30?'neg':''}">${pc}%</div></div></div>
+ <div class="msg ${pc>30?'w2':pc>20?'w1':''}" style="margin-bottom:12px">${pc>30?'Atenção: parcelas acima de 30% da receita indicam alto risco de endividamento.':pc>20?'Parcelas entre 20% e 30% da receita: ponto de atenção.':'Parcelas abaixo de 20% da receita: nível confortável.'}</div>
+ <div class="g g2"><div class="c"><h2>Minhas dívidas</h2><div class="f"><input id="dn" placeholder="Nome da dívida"><input id="ds" type="number" min="1" placeholder="Saldo (R$)"><input id="di" type="number" min="0" step="0.1" placeholder="Juros % ao mês"><input id="dp" type="number" min="1" placeholder="Parcela mensal (R$)"></div>
+ <button class="b" id="addd">Adicionar dívida</button>
+ <div style="margin-top:10px">${srt.map(({d,i},k)=>`<div class="row"><span>${esc(d.n)} ${k===0&&srt.length>1?'<span class="tag">pagar primeiro</span>':''}<br><small>${brl(d.s)} · ${d.i}% a.m. · parcela ${brl(d.p)}</small></span><button class="x" data-dd="${i}" aria-label="Remover">✕</button></div>`).join('')||'<small>Nenhuma dívida cadastrada. 🎉</small>'}</div>
+ <div class="msg">Estratégia “avalanche”: pague o mínimo de todas e concentre o dinheiro extra na dívida com maior juros. É a forma que mais economiza.</div></div>
+ <div class="c"><h2>Simulador de quitação</h2><div class="f"><input id="ex" type="number" min="0" placeholder="Valor extra por mês (R$)" value="${ex||''}"></div><button class="b" id="sime">Simular</button>
+ <div style="margin-top:10px">${line(A.ser,B.ser)}<small><span class="neg">━</span> sem extra &nbsp; <span class="pos">━</span> com extra</small>
+ <div class="row"><span>Sem extra</span><span>${fm(A)} · juros ${brl(A.jur)}</span></div>
+ <div class="row"><span>Com ${brl(ex)} extra</span><span>${fm(B)} · juros ${brl(B.jur)}</span></div></div>
+ ${ex>0&&A.ok&&B.ok?`<div class="msg">Você economiza <b>${brl(A.jur-B.jur)}</b> em juros e quita <b>${A.m-B.m} meses</b> antes.</div>`:''}</div></div>`}
+function vEdu(){
+ const tips=S.mode==='pf'?[['📒 Anote tudo','Quem não sabe para onde o dinheiro vai não consegue controlá-lo. Registre os gastos por pelo menos um mês.'],['🛟 Reserva de emergência','Meta inicial: 3 a 6 meses de despesas essenciais, em aplicação com liquidez diária.'],['💳 Cuidado com o rotativo','Juros do cartão e do cheque especial estão entre os mais altos do mundo. Priorize quitar essas dívidas.'],['📈 Pague-se primeiro','Separe a poupança assim que receber, antes de gastar com o restante.'],['🎯 Metas com prazo','Uma meta precisa de valor, prazo e aporte mensal. É o que esta ferramenta calcula.']]
+ :[['🧾 Separe PF e PJ','Misturar contas pessoais e da empresa dificulta saber se o negócio dá lucro.'],['💧 Capital de giro','Mantenha caixa para 3 a 6 meses de custos fixos. Atraso de clientes é comum.'],['🏷️ Precifique com margem','Preço precisa cobrir custos, impostos e lucro. Calcule a margem de cada produto ou serviço.'],['📅 Fluxo de caixa','Acompanhe entradas e saídas por data, não só o resultado do mês.'],['🏛️ Planeje os impostos','Provisione mensalmente os tributos para evitar sustos no vencimento.']];
+ return `<div class="g g2"><div class="c tips"><h2>Dicas para ${S.mode==='pf'?'pessoa física':'sua empresa'}</h2>${tips.map(([a,b])=>`<div><b>${a}</b><br><small>${b}</small></div>`).join('')}</div>
+ <div class="c"><h2>Simulador de juros compostos</h2><div class="f">
+ <input id="sa" type="number" min="0" value="300" placeholder="Aporte mensal"><input id="st" type="number" min="0" value="10" step="0.1" placeholder="Taxa % a.a.">
+ <input id="sy" type="number" min="1" value="5" placeholder="Anos"></div>
+ <button class="b" id="sim">Simular</button><div id="so"></div>
+ <small style="display:block;margin-top:10px">Simulação ilustrativa, sem considerar inflação ou impostos.</small></div></div>`;
+}
+document.addEventListener('click',e=>{
+ const t=e.target;
+ if(t.id==='bpf'||t.id==='bpj'){S.mode=t.id==='bpf'?'pf':'pj';render()}
+ else if(t.dataset.t){S.tab=t.dataset.t;render()}
+ else if(t.dataset.del!==undefined){D().items.splice(+t.dataset.del,1);render()}
+ else if(t.dataset.dg!==undefined){D().goals.splice(+t.dataset.dg,1);render()}
+ else if(t.id==='add'){const v=parseFloat($('#nv').value);if(!(v>0))return $('#nv').focus();const tp=$('#nt').value;
+  D().items.push({t:tp,c:tp==='r'?'Receita':$('#nc').value,d:$('#nd').value.trim()||(tp==='r'?'Receita':$('#nc').value),v});render()}
+ else if(t.id==='addg'){const n=$('#gn').value.trim(),a=parseFloat($('#gt').value),b=parseFloat($('#gs').value)||0,m=parseInt($('#gm').value);
+  if(!n||!(a>0)||!(m>0))return alert('Preencha objetivo, valor alvo e prazo.');D().goals.push({n,t:a,s:b,m});render()}
+ else if(t.id==='addd'){const n=$('#dn').value.trim(),s=parseFloat($('#ds').value),i=parseFloat($('#di').value)||0,p=parseFloat($('#dp').value);
+  if(!n||!(s>0)||!(p>0))return alert('Preencha nome, saldo e parcela mensal.');D().debts.push({n,s,i,p});render()}
+ else if(t.dataset.dd!==undefined){D().debts.splice(+t.dataset.dd,1);render()}
+ else if(t.id==='sime'){S.ex=Math.max(parseFloat($('#ex').value)||0,0);render()}
+ else if(t.id==='sim'){const a=+$('#sa').value,r=Math.pow(1+(+$('#st').value)/100,1/12)-1,n=(+$('#sy').value)*12;
+  let f=0;for(let i=0;i<n;i++)f=f*(1+r)+a;const inv=a*n;
+  $('#so').innerHTML=`<div class="msg" style="margin-top:10px">Investido: <b>${brl(inv)}</b><br>Valor final: <b>${brl(f)}</b><br>Rendimento: <b class="pos">${brl(f-inv)}</b></div>`}
+});
+document.addEventListener('change',e=>{const t=e.target;if(t.dataset.dep!==undefined){const v=parseFloat(t.value);if(v>0){D().goals[+t.dataset.dep].s+=v;render()}}});
+render();
+</script>
+</body>
+</html>
